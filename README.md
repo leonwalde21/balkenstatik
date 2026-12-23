@@ -7,6 +7,12 @@ Statisch bestimmte und unbestimmte Systeme, Gelenke, Einzel-, Strecken- (auch tr
 
 `index.html` im Browser öffnen. Es gibt keinen Build-Schritt.
 
+## Als App am Handy
+
+Über GitHub Pages veröffentlichen (Settings → Pages → Branch `main`, Ordner `/ (root)`),
+dann die Adresse am iPhone in Safari öffnen und „Teilen → Zum Home-Bildschirm“ wählen.
+Nach dem ersten Öffnen funktioniert die App auch offline.
+
 ## Testen
 
     node --test
@@ -18,6 +24,7 @@ Die Tests vergleichen mit Lehrbuchformeln und prüfen das Gleichgewicht an 200 Z
 - `solver.js`: Rechenkern (Weggrößenverfahren, Euler-Bernoulli), ohne Abhängigkeiten
 - `index.html`: Eingabe und Zeichnung
 - `test.js`: Tests
+- `manifest.webmanifest`, `sw.js`, `icons/`: App-Icon, Vollbild und Offline-Modus
 
 ## Vorzeichen
 

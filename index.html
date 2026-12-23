@@ -3,6 +3,14 @@
 <title>Balkenstatik Rechner</title>
 <meta name="claude:search" content="Interaktiver Statikrechner für gerade Balken. Man gibt Länge, Auflager, Gelenke und Lasten ein und sieht Auflagerkräfte, Querkraft-, Momenten- und Biegelinie. Zeichnung des Systems oben, darunter Zustandslinien mit Ablesemarke. Auch bekannt als Balkenrechner, Durchlaufträger-Rechner oder beam calculator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Balkenstatik">
+<meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#141517,#f0f1f2);--mut:light-dark(#575b62,#a5aab2);--line:light-dark(#cfd2d6,#3b3f45);--load:light-dark(#d43f00,#ff7a40);--res:light-dark(#1f5fbf,#6ea8ff)}
@@ -239,4 +247,5 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ S }));
 hot?.ready ? hot.ready(start) : start(hot?.data);
 }
+if ('serviceWorker' in navigator && /(^localhost$|\.github\.io$)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script></body></html>
