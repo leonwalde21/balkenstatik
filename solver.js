@@ -6,7 +6,9 @@
  * Eingabe:      { L, EI,
  *                 supports: [{x, type: 'fest'|'los'|'einspannung'}],
  *                 hinges:   [x, ...],
- *                 loads:    [{type:'F', x, F}, {type:'M', x, M}, {type:'q', a, b, q1, q2}] }
+ *                 loads:    [{type:'F', x, F, H?}, {type:'M', x, M}, {type:'q', a, b, q1, q2}],
+ *                 EA?: kN (nur für Längsverschiebungen; N ist bei konstantem EA davon unabhängig) }
+ *               H ist der Horizontalanteil einer Einzellast, positiv nach rechts; N positiv = Zug
  */
 (function (root) {
   const TOL = 1e-6;
@@ -33,7 +35,7 @@
         if (!Number.isFinite(l.q1) || !Number.isFinite(l.q2)) throw Error('Bei einer Streckenlast fehlt ein Wert.');
       } else {
         if (!inside(l.x)) throw Error('Eine Last liegt außerhalb des Balkens.');
-        if (!Number.isFinite(l.type === 'F' ? l.F : l.M)) throw Error('Bei einer Last fehlt ein Wert.');
+        if (!Number.isFinite(l.type === 'F' ? l.F + (l.H || 0) : l.M)) throw Error('Bei einer Last fehlt ein Wert.');
         if (l.type === 'M' && hinges.some(x => same(x, l.x))) throw Error('Ein Einzelmoment direkt im Gelenk ist nicht eindeutig. Verschiebe es ein Stück.');
       }
     });
@@ -72,7 +74,16 @@
     return rank(rows, n) === n;
   }
 
+  /* Gauß mit Zeilentausch, danach zwei Schritte Nachiteration gegen Rundungsfehler */
   function solveLinear(K, F) {
+    const u = gauss(K, F);
+    for (let k = 0; k < 2; k++) {
+      const res = K.map((r, i) => r.reduce((s, v, j) => s - v * u[j], F[i]));
+      gauss(K, res).forEach((d, i) => { u[i] += d; });
+    }
+    return u;
+  }
+  function gauss(K, F) {
     const n = F.length, s = K.map((r, i) => 1 / Math.sqrt(r[i]));
     const A = K.map((r, i) => [...r.map((v, j) => v * s[i] * s[j]), F[i] * s[i]]);
     for (let c = 0; c < n; c++) {
@@ -95,11 +106,12 @@
 
   function solve(input) {
     validate(input);
-    const { L, EI, supports, hinges, loads } = input;
+    const { L, EI, supports, hinges, loads, EA = 1 } = input;
     const reactionsCount = supports.reduce((n, s) => n + { fest: 2, los: 1, einspannung: 3 }[s.type], 0);
     const degree = reactionsCount - 3 - hinges.length;
     if (!isStable(input)) throw Error('Das System ist verschieblich (kinematisch). Ergänze ein Auflager oder entferne ein Gelenk.');
     const horizontalFree = !supports.some(s => s.type !== 'los');
+    if (horizontalFree && loads.some(l => l.H)) throw Error('Das System ist horizontal verschieblich. Mach aus einem Loslager ein Festlager.');
 
     /* Knoten an allen Unstetigkeiten */
     const pts = [0, L, ...supports.map(s => s.x), ...hinges];
@@ -150,8 +162,20 @@
     const react = i => K[i].reduce((s, v, j) => s + v * u[j], -F[i]);
     const reactions = supports.map(s => {
       const d = dof[nodeAt(s.x)];
-      return { x: s.x, type: s.type, V: -react(d.w), M: s.type === 'einspannung' ? react(d.l) : 0 }; // V nach oben +, M im Uhrzeigersinn +
+      return { x: s.x, type: s.type, V: -react(d.w), M: s.type === 'einspannung' ? react(d.l) : 0, H: 0 }; // V nach oben +, M im Uhrzeigersinn +, H nach rechts +
     });
+
+    /* Längsrichtung: Stabkette, Festlager und Einspannungen halten horizontal */
+    const P = X.map(() => 0), ux = X.map(() => 0);
+    loads.forEach(l => { if (l.H) P[nodeAt(l.x)] += l.H; });
+    if (P.some(v => v)) {
+      const held = new Set(supports.filter(s => s.type !== 'los').map(s => nodeAt(s.x)));
+      const KA = X.map(() => X.map(() => 0));
+      els.forEach((e, i) => { const k = 1 / e.h; KA[i][i] += k; KA[i + 1][i + 1] += k; KA[i][i + 1] -= k; KA[i + 1][i] -= k; });
+      const fr = X.map((_, i) => i).filter(i => !held.has(i));
+      if (fr.length) solveLinear(fr.map(i => fr.map(j => KA[i][j])), fr.map(i => P[i])).forEach((v, k) => { ux[fr[k]] = v; });
+      reactions.forEach(r => { const i = nodeAt(r.x); if (held.has(i)) r.H = KA[i].reduce((s, v, j) => s + v * ux[j], -P[i]); });
+    }
 
     /* Zustandslinien je Abschnitt, exakt integriert */
     els.forEach(e => {
@@ -160,6 +184,8 @@
       const V0 = -end(0), M0 = end(1), g = (e.q2 - e.q1) / e.h, q = e.q1;
       e.Q = t => V0 - q * t - g * t * t / 2;
       e.M = t => M0 + V0 * t - q * t * t / 2 - g * t ** 3 / 6;
+      const Nx = (ux[els.indexOf(e) + 1] - ux[els.indexOf(e)]) / e.h;
+      e.N = () => Nx;
       e.phi = t => (ue[1] - (M0 * t + V0 * t * t / 2 - q * t ** 3 / 6 - g * t ** 4 / 24)) / EI;
       e.w = t => (ue[0] + ue[1] * t - (M0 * t * t / 2 + V0 * t ** 3 / 6 - q * t ** 4 / 24 - g * t ** 5 / 120)) / EI;
     });
@@ -183,20 +209,91 @@
         min: c.reduce((a, b) => b.v < a.v - eps ? b : a)
       };
     };
-    const extrema = { Q: extreme('Q'), M: extreme('M', 'Q'), w: extreme('w', 'phi') };
+    const extrema = { Q: extreme('Q'), M: extreme('M', 'Q'), w: extreme('w', 'phi'), N: extreme('N') };
 
     const at = (x, side = 'r') => {
       let i = els.findIndex(e => side === 'r' ? x < e.x0 + e.h - TOL : x <= e.x0 + e.h + TOL);
       if (i < 0) i = els.length - 1;
       const e = els[i], t = Math.min(e.h, Math.max(0, x - e.x0));
-      return { Q: e.Q(t), M: e.M(t), w: e.w(t), phi: e.phi(t) };
+      return { N: e.N(t), Q: e.Q(t), M: e.M(t), w: e.w(t), phi: e.phi(t) };
     };
     const curve = (key, N = 40) => els.flatMap(e => Array.from({ length: N + 1 }, (_, i) => [e.x0 + e.h * i / N, e[key](e.h * i / N)]));
 
-    return { degree, horizontalFree, reactions, extrema, at, curve, nodes: X };
+
+    /* Nullstellen einer Zustandslinie im Feld (ohne Balkenenden) */
+    const zeros = key => {
+      const size = Math.max(Math.abs(extrema[key].max.v), Math.abs(extrema[key].min.v)), eps = size * 1e-7, out = [];
+      if (size < 1e-9) return out;
+      const s = v => Math.abs(v) <= eps ? 0 : Math.sign(v);
+      els.forEach((e, i) => {
+        if (![.1, .3, .5, .7, .9].some(k => s(e[key](e.h * k)))) return; // abschnittsweise null
+        roots(t => { const v = e[key](t); return Math.abs(v) <= eps ? 0 : v; }, e.h).forEach(t => out.push(e.x0 + t));
+        const nx = els[i + 1];
+        if (nx) { const a = s(e[key](e.h)), b = s(nx[key](0)); if (a * b < 0 || (a === 0 && b === 0)) out.push(nx.x0); }
+      });
+      return out.filter(x => x > L * 1e-4 && x < L * (1 - 1e-4)).sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > L * 1e-3);
+    };
+
+    /* Unabhängige Kontrollen am fertigen Ergebnis */
+    const checks = () => {
+      let V = 0, Mo = 0, Hs = 0, sv = 1e-9, sm = 1e-9, sh = 1e-9;
+      const addV = (f, x) => { V += f; Mo += f * x; sv += Math.abs(f); sm += Math.abs(f) * L; };
+      loads.forEach(l => {
+        if (l.type === 'F') { addV(l.F, l.x); Hs += l.H || 0; sh += Math.abs(l.H || 0); }
+        if (l.type === 'M') { Mo += l.M; sm += Math.abs(l.M); }
+        if (l.type === 'q') { const c = l.b - l.a; addV(l.q1 * c / 2, l.a + c / 3); addV(l.q2 * c / 2, l.a + 2 * c / 3); }
+      });
+      reactions.forEach(r => { addV(-r.V, r.x); Mo += r.M; sm += Math.abs(r.M); Hs += r.H; });
+      const ws = Math.max(1e-15, Math.abs(extrema.w.max.v), Math.abs(extrema.w.min.v)), ps = ws / L;
+      let gapW = 0, gapP = 0, sup = 0, hin = 0, jump = 0;
+      els.forEach((e, i) => {
+        const nx = els[i + 1]; if (!nx) return;
+        gapW = Math.max(gapW, Math.abs(e.w(e.h) - nx.w(0)));
+        const atHinge = hinges.some(h => same(h, nx.x0));
+        if (!atHinge) gapP = Math.max(gapP, Math.abs(e.phi(e.h) - nx.phi(0)));
+        else hin = Math.max(hin, Math.abs(e.M(e.h)), Math.abs(nx.M(0)));
+        const f = loads.reduce((t, l) => t + (l.type === 'F' && same(X[nodeAt(l.x)], nx.x0) ? l.F : 0), 0) - reactions.reduce((t, r) => t + (same(r.x, nx.x0) ? r.V : 0), 0);
+        jump = Math.max(jump, Math.abs(e.Q(e.h) - nx.Q(0) - f));
+      });
+      supports.forEach(q => { const a = at(q.x, 'l'), b = at(q.x, 'r'); sup = Math.max(sup, Math.abs(a.w), Math.abs(b.w), q.type === 'einspannung' ? Math.max(Math.abs(a.phi), Math.abs(b.phi)) * L : 0); });
+      const row = (name, err, ref, unit) => ({ name, err: Math.abs(err), rel: Math.abs(err) / ref, unit, ok: Math.abs(err) / ref < 1e-6 });
+      return [
+        row('Summe der Vertikalkräfte = 0', V, sv, 'kN'), row('Summe der Horizontalkräfte = 0', Hs, sh, 'kN'),
+        row('Summe der Momente um x = 0', Mo, sm, 'kNm'), row('Querkraftsprung = Einzelkraft', jump, sv, 'kN'),
+        row('Verschiebung stetig', gapW, ws, 'm'), row('Biegelinie ohne Knick (außer Gelenk)', gapP, ps, 'rad'),
+        row('Auflager halten: w = 0, Einspannung φ = 0', sup, ws, 'm'), row('Moment im Gelenk = 0', hin, sm, 'kNm')
+      ];
+    };
+
+    return { degree, horizontalFree, reactions, extrema, at, curve, nodes: X, zeros, checks };
   }
 
-  const api = { solve };
+  /* Einflusslinie: Wert der Größe, wenn die Last 1 kN an der Stelle p steht.
+   * what: {kind:'V'|'MA'|'H', i} Auflager i  oder  {kind:'Q'|'M'|'N', x} Schnitt bei x
+   * Für H und N wirkt die Einheitslast horizontal nach rechts, sonst vertikal nach unten.
+   * Rückgabe: [[p, η], ...]; bei Q und N mit Sprung 1 am Schnitt */
+  function influence(input, what, N = 120) {
+    const { L, supports, hinges } = input, axial = what.kind === 'H' || what.kind === 'N', cut = 'QMN'.includes(what.kind);
+    const pos = [...Array.from({ length: N + 1 }, (_, i) => L * i / N), ...supports.map(s => s.x), ...hinges, ...(cut ? [what.x] : [])]
+      .sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > L * 1e-5);
+    if (cut) { const i = pos.reduce((b, v, k) => Math.abs(v - what.x) < Math.abs(pos[b] - what.x) ? k : b, 0); pos[i] = what.x; }
+    const unit = p => ({ ...input, loads: [axial ? { type: 'F', x: p, F: 0, H: 1 } : { type: 'F', x: p, F: 1 }] });
+    const end = cut && L - what.x < TOL;
+    const value = p => {
+      const r = solve(unit(p));
+      if (what.kind === 'V') return r.reactions[what.i].V;
+      if (what.kind === 'H') return r.reactions[what.i].H;
+      if (what.kind === 'MA') return r.reactions[what.i].M;
+      return r.at(what.x, end ? 'l' : 'r')[what.kind];
+    };
+    return pos.flatMap(p => {
+      const v = value(p);
+      if ((what.kind !== 'Q' && what.kind !== 'N') || !same(p, what.x)) return [[p, v]];
+      return end ? [[p, v - 1], [p, v]] : [[p, v], [p, v + 1]]; // Last knapp links | knapp rechts vom Schnitt
+    });
+  }
+
+  const api = { solve, influence };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Statik = api;
 })(typeof self !== 'undefined' ? self : this);

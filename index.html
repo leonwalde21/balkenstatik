@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <title>Balkenstatik Rechner</title>
-<meta name="claude:search" content="Interaktiver Statikrechner für gerade Balken. Man gibt Länge, Auflager, Gelenke und Lasten ein und sieht Auflagerkräfte, Querkraft-, Momenten- und Biegelinie. Zeichnung des Systems oben, darunter Zustandslinien mit Ablesemarke. Auch bekannt als Balkenrechner, Durchlaufträger-Rechner oder beam calculator.">
+<meta name="claude:search" content="Interaktive Statik-Software für gerade Balken: System, Lastfälle und Kombinationen nach Eurocode, Schnittgrößen, animierte Biegelinie, Einflusslinien mit fahrender Last, Querschnittswerte mit Spannungsverlauf, Nachweise und PDF-Bericht. Systemskizze oben, Reiter für die Eingaben. Auch bekannt als Balkenrechner, Durchlaufträger-Programm oder beam calculator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -13,239 +13,57 @@
 <meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#141517,#f0f1f2);--mut:light-dark(#575b62,#a5aab2);--line:light-dark(#cfd2d6,#3b3f45);--load:light-dark(#d43f00,#ff7a40);--res:light-dark(#1f5fbf,#6ea8ff)}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#141517,#f0f1f2);--mut:light-dark(#575b62,#a5aab2);--line:light-dark(#cfd2d6,#3b3f45);--load:light-dark(#d43f00,#ff7a40);--res:light-dark(#1f5fbf,#6ea8ff);--ok:light-dark(#0b7a3b,#4cc27d);--bad:light-dark(#c01f2e,#ff7480)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
-main{max-width:1240px;margin:auto;padding:20px 16px 48px;display:grid;gap:24px}
-h1{font-size:32px;line-height:1.05;font-weight:600;margin:0}h2{font-size:19px;font-weight:600;margin:0 0 8px}
-button,input,select{font:inherit;color:inherit;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:0 10px}
+main{max-width:1320px;margin:auto;padding:16px 16px 48px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:28px;line-height:1.05;font-weight:600;margin:0}h2{font-size:19px;font-weight:600;margin:22px 0 8px;line-height:1.25}h2:first-child{margin-top:0}p{margin:0 0 10px}
+button,input,select,textarea{font:inherit;color:inherit;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:0 10px}
+textarea{height:auto;padding:8px 10px;width:100%;resize:vertical}
 button{cursor:pointer;font-weight:500}button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:var(--res)}input[type=checkbox]{width:22px;height:22px;accent-color:var(--res);margin:0;flex:none}
 :focus-visible{outline:2px solid var(--res);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(min-width:980px){main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}header{grid-column:1/-1}}
-</style></head><body><main>
-<style>
-header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-.pre{display:flex;flex-wrap:wrap;gap:8px}
-.fig{background:var(--card);border-radius:10px;padding:14px}
-svg{display:block;width:100%;touch-action:pan-y}svg text{font:14px Geist,system-ui,sans-serif;fill:var(--ink)}
-#err{margin:0 0 10px;padding:10px 12px;border:1px solid var(--load);border-radius:6px}#err:empty,#note:empty{display:none}
-#pos{width:100%;padding:0;border:0;background:none;accent-color:var(--res)}
-#read{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
-#read div,#sum div{display:flex;flex-direction:column}dt{color:var(--mut);font-size:14px}dd{margin:0;font-weight:600}
-#sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line)}#sum dd{font-size:20px;line-height:1.25}#sum small{color:var(--mut);font-size:14px}
-#note{color:var(--mut);font-size:14px;margin:12px 0 0}
-@media(max-width:480px){#read{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style>
-<header><h1>Balkenstatik</h1><div class="pre"><select id="preset" aria-label="Beispiel laden"><option value="">Beispiel laden …</option></select><button id="undo">Rückgängig</button></div></header>
-<section class="fig" aria-label="Ergebnisse"><p id="err" role="alert"></p><svg id="plot" role="img" aria-label="System mit Querkraft, Moment und Biegelinie"></svg>
-<label for="pos" style="font-size:14px;color:var(--mut)">Stelle ablesen: ziehen oder ins Diagramm tippen</label><input type="range" id="pos" min="0" max="1000" value="350">
-<dl id="read"></dl><dl id="sum"></dl><p id="note"></p></section>
-<style>
-form{display:grid;gap:24px}fieldset{border:0;margin:0;padding:0}legend{font-size:19px;font-weight:600;padding:0;margin-bottom:8px}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:8px;align-items:end;margin-bottom:8px}
-.item{background:var(--card);border-radius:8px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:end}.item .row{margin:0}
-label.f{display:block;font-size:14px;color:var(--mut)}.item select{padding:0 4px}.f input,.f select{width:100%;color:var(--ink);font-size:16px;display:block}
-.del{padding:0;font-size:20px}.add{display:flex;flex-wrap:wrap;gap:8px}.wide{grid-column:span 2}
-[aria-invalid=true]{border-color:var(--load)}
-</style>
-<form id="form" autocomplete="off"></form>
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bar>select{flex:1 1 150px}#undo,#redo{width:44px;padding:0}
+.card{background:var(--card);border-radius:10px;padding:14px}
+.L,.R{display:contents}#sysbox{order:1}#tabs{order:2}#panel{order:3}#plotbox{order:4}
+svg{display:block;width:100%;overflow:visible}svg text{font:14px Geist,system-ui,sans-serif;fill:var(--ink)}#sys{touch-action:pan-y}
+#err{margin:0 0 10px;padding:10px 12px;border:1px solid var(--load);border-radius:6px}#err:empty{display:none}
+.mut{color:var(--mut);font-size:14px}
+#tabs{display:flex;gap:4px;overflow-x:auto;position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0;scrollbar-width:none}
+#tabs button{flex:none;border-color:transparent;background:none;padding:0 12px}#tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+dl{margin:0}dt{color:var(--mut);font-size:14px}dd{margin:0;font-weight:600}dl.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:8px}dl.g div{display:flex;flex-direction:column}
+dl.big{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px}dl.big dd{font-size:20px;line-height:1.25}dl.big small{color:var(--mut);font-size:14px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;align-items:end;margin-bottom:8px}
+.item{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:end}.item .row{margin:0}.item select{padding:0 4px}
+label.f{display:block;font-size:14px;color:var(--mut);line-height:1.35}.f input,.f select,.f textarea{width:100%;color:var(--ink);font-size:16px;display:block}.wide{grid-column:span 2}
+label.c{display:flex;gap:10px;align-items:center;min-height:44px}
+.del{padding:0;font-size:20px}[aria-invalid=true]{border-color:var(--load)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th{font-weight:500;color:var(--mut);text-align:right;padding:6px 8px;white-space:nowrap}td{text-align:right;padding:8px;border-top:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left;white-space:normal;padding-left:0;min-width:170px}
+tr[data-view]{cursor:pointer}tr[data-view]:hover td{background:color-mix(in srgb,var(--res) 10%,transparent)}tr.on td{font-weight:600}
+td button{height:36px;font-size:14px}
+.chk{border-top:1px solid var(--line);padding:12px 0}.chk h3{font-size:16px;font-weight:600;margin:0;display:flex;justify-content:space-between;gap:10px}.meter{height:8px;border-radius:4px;background:var(--line);margin:6px 0;overflow:hidden}.meter i{display:block;height:100%;background:var(--ok)}.over .meter i{background:var(--bad)}.over h3 span{color:var(--bad)}
+.tag{font-size:14px;color:var(--mut)}.verdict{font-size:24px;line-height:1.2;font-weight:600;margin:0 0 6px}
+#panel ul{margin:0;padding-left:20px}
+@media(max-width:979px){[data-only]{display:none}main[data-tab=erg] [data-only~=erg],main[data-tab=qs] [data-only~=qs],main[data-tab=il] [data-only~=il]{display:block}}
+@media(min-width:980px){main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}header{grid-column:1/-1}.L,.R{display:flex;flex-direction:column;gap:14px}.L{position:sticky;top:12px}#tabs{padding-top:0;flex-wrap:wrap;gap:0}#tabs button{padding:0 9px;font-size:15px}main[data-tab=il] .noil{display:none}}
+main[data-tab=il] .noil{display:none}
+</style></head><body><main id="main">
+<header><h1>Balkenstatik</h1><div class="bar"><select id="preset" aria-label="Beispiel laden"><option value="">Beispiel laden …</option></select><button id="undo" aria-label="Rückgängig" title="Rückgängig">↶</button><button id="redo" aria-label="Wiederholen" title="Wiederholen">↷</button></div></header>
+<div class="L">
+<section class="card" id="sysbox" aria-label="System"><p id="err" role="alert"></p>
+<div class="bar noil" style="margin-bottom:6px"><select id="view" aria-label="Angezeigte Lastsituation"></select></div>
+<svg id="sys" role="img" aria-label="Systemskizze mit Lasten, Auflagerkräften und Verformung"></svg>
+<div data-only="erg qs" class="noil"><label for="pos" class="mut">Stelle x ablesen</label><input type="range" id="pos" min="0" max="1000" value="325"><dl id="read" class="g"></dl></div></section>
+<section class="card" id="plotbox" data-only="erg il" aria-label="Diagramme"><svg id="plot" role="img" aria-label="Zustandslinien"></svg></section>
+</div>
+<div class="R"><nav id="tabs" role="tablist" aria-label="Bereiche"></nav><section class="card" id="panel" role="tabpanel"></section></div>
 </main>
 <script src="solver.js"></script>
-<script>
-{
-const $ = id => document.getElementById(id);
-const KEY = 'balkenstatik-v1';
-const MAT = { 'Stahl': 210000, 'Holz C24': 11000, 'Beton C25/30': 31000, 'Beton C30/37': 33000, 'Aluminium': 70000 };
-const PROFILE = { // Iy in cm⁴
-  'IPE 80': 80.1, 'IPE 100': 171, 'IPE 120': 318, 'IPE 140': 541, 'IPE 160': 869, 'IPE 180': 1317, 'IPE 200': 1943, 'IPE 220': 2772, 'IPE 240': 3892, 'IPE 270': 5790, 'IPE 300': 8356, 'IPE 330': 11770, 'IPE 360': 16270, 'IPE 400': 23130, 'IPE 450': 33740, 'IPE 500': 48200,
-  'HEB 100': 449.5, 'HEB 120': 864.4, 'HEB 140': 1509, 'HEB 160': 2492, 'HEB 180': 3831, 'HEB 200': 5696, 'HEB 220': 8091, 'HEB 240': 11260, 'HEB 260': 14920, 'HEB 280': 19270, 'HEB 300': 25170
-};
-const base = { mat: 'Stahl', E: '210000', sec: 'IPE 240', b: '12', h: '24', I: '3892' };
-const sup = (x, t) => ({ x: String(x), t }), FF = (x, v) => ({ t: 'F', x: String(x), v: String(v), d: 1 }), QQ = (a, b, v, w = v) => ({ t: 'q', a: String(a), b: String(b), v: String(v), w: String(w), d: 1 }), MM = (x, v, d = 1) => ({ t: 'M', x: String(x), v: String(v), d });
-const PRE = {
-  'Einfeldträger mit Kragarm': { L: '8', sup: [sup(0, 'fest'), sup(6, 'los')], hin: [], load: [QQ(0, 6, 10), FF(8, 12)] },
-  'Einfeldträger': { L: '6', sup: [sup(0, 'fest'), sup(6, 'los')], hin: [], load: [QQ(0, 6, 10)] },
-  'Kragarm': { L: '3', sup: [sup(0, 'einspannung')], hin: [], load: [FF(3, 10)] },
-  'Zweifeldträger': { L: '10', sup: [sup(0, 'fest'), sup(5, 'los'), sup(10, 'los')], hin: [], load: [QQ(0, 10, 12)] },
-  'Gerberträger': { L: '12', sup: [sup(0, 'fest'), sup(5, 'los'), sup(12, 'los')], hin: ['7'], load: [QQ(0, 12, 8), FF(9.5, 15)] },
-  'Beidseitig eingespannt': { L: '6', sup: [sup(0, 'einspannung'), sup(6, 'einspannung')], hin: [], load: [QQ(0, 6, 0, 15)] }
-};
-const copy = o => JSON.parse(JSON.stringify(o));
-let S = { ...base, ...copy(PRE['Einfeldträger mit Kragarm']) }, hist = [], R = null, model = null, lastKey = null;
-
-const num = s => { const t = String(s).trim().replace(',', '.'); return t === '' ? NaN : Number(t); };
-const fmt = (v, d = 2) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString('de-AT', { maximumFractionDigits: d }).replace('-', '−');
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const letter = i => String.fromCharCode(65 + i);
-
-/* ---------- Eingabe ---------- */
-const opts = (list, v) => list.map(([k, n]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('');
-const inp = (path, label, v) => `<label class="f">${label}<input id="i-${path}" data-p="${path}" inputmode="decimal" value="${esc(v)}"></label>`;
-const sel = (path, label, v, list, cls = '') => `<label class="f ${cls}">${label}<select id="i-${path}" data-p="${path}">${opts(list, v)}</select></label>`;
-const item = (kind, i, name, body) => `<div class="item"><div class="row">${body}</div><button type="button" class="del" data-del="${kind}.${i}" aria-label="${name} entfernen">×</button></div>`;
-const DIR = [[1, '↓ ab'], [-1, '↑ auf']], ROT = [[1, '↻ UZS'], [-1, '↺ GUZ']];
-
-function form() {
-  const mats = [...Object.keys(MAT), 'Eigener Wert'].map(k => [k, k]);
-  const secs = [['Rechteck', 'Rechteck b × h'], ['Eigener Wert', 'Eigenes I'], ...Object.keys(PROFILE).map(k => [k, k])];
-  $('form').innerHTML = `
-<fieldset><legend>Balken</legend><div class="row">${inp('L', 'Länge (m)', S.L)}${sel('mat', 'Material', S.mat, mats, 'wide')}${S.mat === 'Eigener Wert' ? inp('E', 'E (N/mm²)', S.E) : ''}</div>
-<div class="row">${sel('sec', 'Querschnitt', S.sec, secs, 'wide')}${S.sec === 'Rechteck' ? inp('b', 'b (cm)', S.b) + inp('h', 'h (cm)', S.h) : S.sec === 'Eigener Wert' ? inp('I', 'I (cm⁴)', S.I) : ''}</div></fieldset>
-<fieldset><legend>Auflager und Gelenke</legend>
-${S.sup.map((s, i) => item('sup', i, 'Auflager', sel(`sup.${i}.t`, 'Auflager ' + letter(i), s.t, [['fest', 'Festlager'], ['los', 'Loslager'], ['einspannung', 'Einspannung']], 'wide') + inp(`sup.${i}.x`, 'x (m)', s.x))).join('')}
-${S.hin.map((x, i) => item('hin', i, 'Gelenk', inp(`hin.${i}`, `Gelenk ${i + 1}, x (m)`, x))).join('')}
-<div class="add"><button type="button" data-add="sup">+ Auflager</button><button type="button" data-add="hin">+ Gelenk</button></div></fieldset>
-<fieldset><legend>Lasten</legend>
-${S.load.map((l, i) => { const p = `load.${i}.`; return item('load', i, 'Last',
-    l.t === 'q' ? inp(p + 'v', 'q Anfang (kN/m)', l.v) + inp(p + 'w', 'q Ende (kN/m)', l.w) + sel(p + 'd', 'Richtung', l.d, DIR) + inp(p + 'a', 'von x (m)', l.a) + inp(p + 'b', 'bis x (m)', l.b)
-    : inp(p + 'v', l.t === 'F' ? 'F (kN)' : 'M (kNm)', l.v) + sel(p + 'd', 'Richtung', l.d, l.t === 'F' ? DIR : ROT) + inp(p + 'x', 'x (m)', l.x)); }).join('')}
-<div class="add"><button type="button" data-add="F">+ Einzellast</button><button type="button" data-add="q">+ Streckenlast</button><button type="button" data-add="M">+ Moment</button></div></fieldset>`;
-}
-function remember(key) { // aufeinanderfolgendes Tippen in einem Feld = ein Schritt
-  if (key && key === lastKey) return;
-  lastKey = key; hist.push(copy(S)); if (hist.length > 60) hist.shift();
-}
-function put(path, v) {
-  const k = path.split('.'), last = k.pop(); let o = S; k.forEach(p => { o = o[p]; }); o[last] = v;
-}
-$('form').addEventListener('input', e => {
-  const p = e.target.dataset.p; if (!p) return;
-  const isSel = e.target.tagName === 'SELECT';
-  remember(isSel ? null : p);
-  put(p, p.endsWith('.d') ? +e.target.value : e.target.value);
-  if (p === 'mat' && MAT[S.mat]) S.E = String(MAT[S.mat]);
-  if (p === 'sec' && PROFILE[S.sec]) S.I = String(PROFILE[S.sec]);
-  if (p === 'mat' || p === 'sec') { form(); $('i-' + p).focus(); }
-  update();
-});
-$('form').addEventListener('submit', e => e.preventDefault());
-$('form').addEventListener('click', e => {
-  const { del, add } = e.target.dataset; if (!del && !add) return;
-  remember();
-  const L = num(S.L) > 0 ? num(S.L) : 1, r = v => String(Math.round(v * 100) / 100);
-  if (del) { const [k, i] = del.split('.'); S[k].splice(+i, 1); }
-  else if (add === 'sup') { const spot = [L, 0, L / 2, L / 4, L * .75, L / 3].find(x => !S.sup.some(s => Math.abs(num(s.x) - x) < .01)); S.sup.push(sup(r(spot ?? L * .6), 'los')); }
-  else if (add === 'hin') S.hin.push(r(L * .5));
-  else S.load.push(add === 'F' ? FF(r(L / 2), 10) : add === 'q' ? QQ(0, r(L), 5) : MM(r(L / 2), 10));
-  form(); update();
-});
-$('preset').innerHTML += opts(Object.keys(PRE).map(k => [k, k]), '');
-$('preset').onchange = e => { if (!e.target.value) return; remember(); Object.assign(S, copy(PRE[e.target.value])); e.target.value = ''; form(); update(); };
-$('undo').onclick = () => { if (hist.length) { S = hist.pop(); lastKey = null; form(); update(); } };
-
-/* ---------- Rechnung ---------- */
-function build() {
-  const I = S.sec === 'Rechteck' ? num(S.b) * num(S.h) ** 3 / 12 : num(S.I);
-  return {
-    L: num(S.L), EI: num(S.E) * 1e3 * I * 1e-8,
-    supports: S.sup.map(s => ({ x: num(s.x), type: s.t })), hinges: S.hin.map(num),
-    loads: S.load.map(l => l.t === 'q' ? { type: 'q', a: num(l.a), b: num(l.b), q1: num(l.v) * l.d, q2: num(l.w) * l.d } : { type: l.t, x: num(l.x), [l.t]: num(l.v) * l.d })
-  };
-}
-function update() {
-  $('undo').disabled = !hist.length;
-  document.querySelectorAll('#form input').forEach(e => e.setAttribute('aria-invalid', !Number.isFinite(num(e.value))));
-  try { model = build(); R = Statik.solve(model); $('err').textContent = ''; }
-  catch (e) { R = null; $('err').textContent = e.message; }
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
-  draw(); summary(); read();
-}
-function summary() {
-  if (!R) { $('sum').innerHTML = ''; $('note').textContent = ''; return; }
-  const L = model.L, x = R.extrema, wm = Math.abs(x.w.max.v) >= Math.abs(x.w.min.v) ? x.w.max : x.w.min;
-  const cell = (n, v, s) => `<div><dt>${n}</dt><dd>${v}</dd><small>${s}</small></div>`;
-  const ratio = Math.abs(wm.v) > 1e-9 ? L / Math.abs(wm.v) : 0;
-  $('sum').innerHTML = R.reactions.map((r, i) => cell(`Auflager ${letter(i)}`, `${fmt(Math.abs(r.V))} kN ${Math.abs(r.V) < .005 ? '' : r.V > 0 ? '↑' : '↓'}`, r.type === 'einspannung' ? `Moment ${fmt(Math.abs(r.M))} kNm ${Math.abs(r.M) < .005 ? '' : r.M > 0 ? '↻' : '↺'}` : `bei x = ${fmt(r.x)} m`)).join('')
-    + cell('Größtes Moment', `${fmt(x.M.max.v)} kNm`, `bei x = ${fmt(x.M.max.x)} m`) + cell('Kleinstes Moment', `${fmt(x.M.min.v)} kNm`, `bei x = ${fmt(x.M.min.x)} m`)
-    + cell('Größte Durchbiegung', `${fmt(Math.abs(wm.v) * 1000)} mm ${ratio ? (wm.v > 0 ? '↓' : '↑') : ''}`, `${ratio ? 'L/' + fmt(ratio, 0) + ', ' : ''}x = ${fmt(wm.x)} m`);
-  $('note').textContent = (R.degree > 0 ? `${R.degree}-fach statisch unbestimmt. ` : R.degree === 0 ? 'Statisch bestimmt. ' : '')
-    + (R.horizontalFree ? 'Nur Loslager: Horizontal ist der Balken nicht gehalten. ' : '')
-    + `EI = ${fmt(model.EI, 0)} kNm². Eigengewicht und Schubverformung sind nicht enthalten.`;
-}
-function xpos() {
-  let x = $('pos').value / 1000 * model.L;
-  const n = R.nodes.find(k => Math.abs(k - x) < model.L * .008); return n ?? x;
-}
-function read() {
-  if (!R) { $('read').innerHTML = ''; return; }
-  const x = xpos(), l = R.at(x, 'l'), r = R.at(x, 'r');
-  const v = (k, f, d) => Math.abs(l[k] - r[k]) * f > .005 ? `${fmt(l[k] * f, d)} | ${fmt(r[k] * f, d)}` : fmt(r[k] * f, d);
-  $('read').innerHTML = [['Stelle x', fmt(x) + ' m'], ['Querkraft Q', v('Q', 1) + ' kN'], ['Moment M', v('M', 1) + ' kNm'], ['Biegung w', v('w', 1000) + ' mm']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-  const c = $('cur'); if (c) { const p = c.dataset; c.setAttribute('transform', `translate(${+p.l + x / model.L * p.w} 0)`); }
-}
-
-/* ---------- Zeichnung ---------- */
-const GUT = 34;
-function draw() {
-  const svg = $('plot'), W = svg.clientWidth; if (!W) return;
-  const L = model && model.L > 0 ? model.L : 1, w = W - 2 * GUT, X = x => GUT + x / L * w, Y = 104, ph = 128;
-  const ok = v => Number.isFinite(v) && v >= 0 && v <= L + 1e-6;
-  const clampT = (x, t) => { const half = t.length * 3.9; return Math.min(W - half - 2, Math.max(half + 2, x)); };
-  const txt = (x, y, t, extra = '') => `<text x="${clampT(x, t)}" y="${y}" text-anchor="middle" ${extra}>${t}</text>`;
-  const arrow = (x, y1, y2, c, sw = 2) => { const s = Math.sign(y2 - y1); return `<path d="M${x} ${y1}V${y2 - s * 6}" stroke="${c}" stroke-width="${sw}"/><path d="M${x} ${y2}l-4.5 ${-s * 9}h9z" fill="${c}"/>`; };
-  const turn = (x, y, cw, c) => { const k = cw ? 1 : -1; return `<path d="M${x - k * 13} ${y + 8}A15 15 0 1 1 ${x + k * 13} ${y + 8}" fill="none" stroke="${c}" stroke-width="2"/><path d="M${x + k * 8} ${y + 14}l${k * 9.5} -1.5l${-k * 1.5} -9.5z" fill="${c}"/>`; };
-  let o = '';
-  const LD = 'var(--load)', IN = 'var(--ink)', RS = 'var(--res)';
-  if (model) {
-    /* Lasten. Beschriftungen auf zwei Zeilen, damit sie sich nicht überdecken */
-    const used = [[], []];
-    const label = (x, t) => { const c = clampT(x, t), h = t.length * 4 + 4; let r = used.findIndex(u => u.every(([a, b]) => c + h < a || c - h > b)); if (r < 0) r = 0; used[r].push([c - h, c + h]); return txt(x, 32 - r * 17, t); };
-    const qm = Math.max(1e-9, ...model.loads.filter(l => l.type === 'q').flatMap(l => [Math.abs(l.q1), Math.abs(l.q2)]));
-    model.loads.filter(l => l.type === 'q' && ok(l.a) && ok(l.b) && l.b > l.a).forEach(l => {
-      const h = q => Math.abs(q) / qm * 32, a = X(l.a), b = X(l.b), top = Y - 5, up = l.q1 + l.q2 < 0, n = Math.max(2, Math.round((b - a) / 26));
-      o += `<path d="M${a} ${top}V${top - h(l.q1)}L${b} ${top - h(l.q2)}V${top}z" fill="${LD}" fill-opacity=".13" stroke="${LD}" stroke-width="1.5"/>`;
-      for (let i = 0; i <= n; i++) { const H = h(l.q1 + (l.q2 - l.q1) * i / n), x = a + (b - a) * i / n; if (H > 11) o += up ? arrow(x, top, top - H, LD, 1.3) : arrow(x, top - H, top, LD, 1.3); }
-      o += label((a + b) / 2, l.q1 === l.q2 ? `${fmt(Math.abs(l.q1))} kN/m` : `${fmt(Math.abs(l.q1))} bis ${fmt(Math.abs(l.q2))} kN/m`);
-    });
-    model.loads.filter(l => l.type !== 'q' && ok(l.x)).forEach(l => {
-      const x = X(l.x), v = l[l.type]; if (!Number.isFinite(v)) return;
-      if (l.type === 'F') o += (v >= 0 ? arrow(x, 40, Y - 5, LD, 3) : arrow(x, Y - 5, 40, LD, 3)) + label(x, `${fmt(Math.abs(v))} kN`);
-      else o += turn(x, Y, v >= 0, LD) + label(x, `${fmt(Math.abs(v))} kNm`);
-    });
-    o += `<path d="M${X(0)} ${Y}H${X(L)}" stroke="${IN}" stroke-width="5"/>`;
-    model.supports.filter(s => ok(s.x)).forEach((s, i) => {
-      const x = X(s.x);
-      if (s.type === 'einspannung') { const d = s.x > L / 2 ? 1 : -1; o += `<path d="M${x} ${Y - 20}V${Y + 20}" stroke="${IN}" stroke-width="3"/>` + [-16, -8, 0, 8, 16].map(k => `<path d="M${x} ${Y + k}l${d * 8} 7" stroke="${IN}"/>`).join(''); }
-      else o += `<path d="M${x} ${Y + 3}l-10 17h20z" fill="var(--card)" stroke="${IN}" stroke-width="2"/><path d="M${x - 14} ${Y + (s.type === 'los' ? 25 : 20)}h28" stroke="${IN}" stroke-width="2"/>`;
-      if (R) { const r = R.reactions[i], t = `${letter(i)} = ${fmt(Math.abs(r.V))} kN`, low = i % 2 && w / model.supports.length < 110 ? 17 : 0;
-        if (Math.abs(r.V) > .005) o += r.V > 0 ? arrow(x, Y + 54, Y + 29, RS, 3) : arrow(x, Y + 29, Y + 54, RS, 3);
-        o += txt(x, Y + 71 + low, t); }
-    });
-    model.hinges.filter(ok).forEach(x => { o += `<circle cx="${X(x)}" cy="${Y}" r="5.5" fill="var(--card)" stroke="${IN}" stroke-width="2"/>`; });
-  }
-  let H = Y + 100;
-  if (R) {
-    [['Q', 'Querkraft Q (kN)', 1, -1], ['M', 'Moment M (kNm), Zugseite unten positiv', 1, 1], ['w', 'Biegelinie w (mm)', 1000, 1]].forEach(([k, name, f, dir], i) => {
-      const top = H + i * (ph + 74), ex = R.extrema[k], hi = Math.max(0, ex.max.v), lo = Math.min(0, ex.min.v), span = hi - lo;
-      const flat = span * f < .005, sc = flat ? 0 : ph / span, y0 = top + 42 + (flat ? ph / 2 : dir > 0 ? -lo * sc : hi * sc), y = v => y0 + dir * v * sc;
-      o += `<text x="4" y="${top + 12}" style="font-weight:600">${name}</text>`;
-      if (!flat) {
-        const pts = R.curve(k).map(([x, v]) => `${X(x).toFixed(1)} ${y(v).toFixed(1)}`);
-        o += `<path d="${k === 'w' ? 'M' + pts.join('L') : `M${X(0)} ${y0}L${pts.join('L')}L${X(L)} ${y0}`}" fill="${k === 'w' ? 'none' : RS}" fill-opacity=".14" stroke="${RS}" stroke-width="2" stroke-linejoin="round"/>`;
-        [ex.max, ex.min].forEach(p => { if (Math.abs(p.v) > span * .02) { const below = (p.v > 0) === (dir > 0); o += `<circle cx="${X(p.x)}" cy="${y(p.v)}" r="4" fill="${RS}" stroke="var(--card)" stroke-width="2"/>` + txt(X(p.x), y(p.v) + (below ? 18 : -8), fmt(p.v * f), 'style="font-weight:600"'); } });
-      }
-      o += `<path d="M${X(0)} ${y0}H${X(L)}" stroke="${IN}" stroke-width="1"/>`;
-    });
-    H += 3 * (ph + 74) + 16;
-    o += `<g id="cur" data-l="${GUT}" data-w="${w}"><path d="M0 ${Y + 6}V${H - 10}" stroke="${IN}" stroke-dasharray="3 3"/></g>`;
-  }
-  svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = o;
-}
-const pick = e => { if (!R || (e.type === 'pointermove' && e.pointerType === 'touch' && !e.isPrimary)) return; const b = $('plot').getBoundingClientRect(); $('pos').value = Math.round(1000 * Math.min(1, Math.max(0, (e.clientX - b.left - GUT) / (b.width - 2 * GUT)))); read(); };
-$('plot').addEventListener('pointerdown', pick); $('plot').addEventListener('pointermove', pick);
-$('pos').addEventListener('input', read);
-
-function start(d) {
-  let s = d && d.S; if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  if (s && Array.isArray(s.sup) && Array.isArray(s.hin) && Array.isArray(s.load)) S = { ...S, ...s };
-  form(); update();
-  const ro = new ResizeObserver(() => { draw(); read(); }); ro.observe($('plot').parentNode);
-}
-const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ S }));
-hot?.ready ? hot.ready(start) : start(hot?.data);
-}
-if ('serviceWorker' in navigator && /(^localhost$|\.github\.io$)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
-</script></body></html>
+<script src="section.js"></script>
+<script src="eurocode.js"></script>
+<script src="app.js"></script>
+</body></html>
